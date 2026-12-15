@@ -2,6 +2,24 @@
 
 Userplugin para Discord Desktop com WebRTC direto por padrão e Jitsi opcional. [Resultados dos testes](TESTES.md).
 
+## Instalar no Windows com um comando
+
+**Saia da chamada antes de instalar.** O comando fecha e reabre o Discord Stable. Cada participante precisa instalar o plugin no próprio PC.
+
+Abra o PowerShell normal, cole a linha abaixo e pressione Enter.
+
+```powershell
+& ([scriptblock]::Create((irm 'https://raw.githubusercontent.com/GABRIELMSORENSEN/Vencord-StreamBridge-/2a279c7f8c40821c70ea621e5f9378a309324f49/install.ps1')))
+```
+
+O [instalador](https://raw.githubusercontent.com/GABRIELMSORENSEN/Vencord-StreamBridge-/2a279c7f8c40821c70ea621e5f9378a309324f49/install.ps1) baixa a [versão 0.4.0](https://github.com/GABRIELMSORENSEN/Vencord-StreamBridge-/releases/tag/v0.4.0), verifica os hashes SHA-256, instala o Vencord com StreamBridge e ativa o modo direto. Se faltar o Discord Stable, tenta instalá-lo pelo WinGet. Entre na sua conta se necessário.
+
+**Para transmitir**, abra a chamada, clique no monitor azul ao lado da câmera, escolha a qualidade e os FPS e inicie. Para assistir, entre no mesmo canal e selecione a transmissão.
+
+- A instalação substitui a compilação do Vencord. Outros plugins personalizados podem ficar indisponíveis. O backup fica em `%LOCALAPPDATA%\StreamBridge\backups`.
+- Se uma atualização do Discord remover o Vencord, repita o comando.
+- Para conferir os downloads sem instalar nem fechar o Discord, acrescente ` -Verificar` ao final da linha.
+
 ## Chamada direta
 
 1. Use a mesma versão do plugin em modo direto e entre no mesmo canal de voz de servidor. Reinicie completamente o Discord após atualizar o código nativo.
@@ -12,7 +30,7 @@ Userplugin para Discord Desktop com WebRTC direto por padrão e Jitsi opcional. 
 
 A sinalização usa PeerJS Cloud, com STUN do Google e sem retransmissão TURN. Redes restritivas podem impedir a conexão. A mídia circula entre os participantes, que podem conhecer os endereços de rede uns dos outros. Cada espectador consome uma cópia da transmissão no upload. O canal localiza a sessão. A lista de voz é uma verificação local, sem prova criptográfica de identidade. Identificadores de usuários e canais são públicos e não são credenciais. Não há autenticação da conta Discord, atestado de instalação do plugin ou prova de associação ao canal no servidor. Um cliente modificado pode se passar por um participante. Não use esse modo para conteúdo confidencial. A dependência PeerJS 1.5.5 está empacotada em peer.ts com licença em PeerJS-LICENSE.
 
-## Instalação no Windows
+## Compilação manual no Windows
 
 Use uma cópia de desenvolvimento do [Vencord](https://docs.vencord.dev/installing/custom-plugins/) com Git, Node e o pnpm indicado no package.json. A distribuição pronta do Vencord não carrega estes arquivos TypeScript diretamente.
 
