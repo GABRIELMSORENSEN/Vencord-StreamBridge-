@@ -167,11 +167,18 @@ export async function control(event: IpcMainInvokeEvent, action: string, screen:
         const options = JSON.stringify({screen,size,fps,audio:!!audio,create:action==="start"});
         await wc.executeJavaScript(`(async()=>{const o=${options};if(peer)return; $('monitor').selectedIndex=o.screen;$('size').value=o.size;$('fps').value=o.fps;$('audio').checked=o.audio;await start(o.create);})()`,true);
     }
-    if(action==="allow"||action==="deny") await wc.executeJavaScript(`$('requests').querySelector('button:${action==="allow"?"first":"last"}-of-type')?.click()`);
-    return wc.executeJavaScript("({msg:$('msg').textContent,request:$('requests').firstElementChild?.firstChild?.textContent,active:!!peer,count:$('count').textContent})");
+    if(action==="sound") await wc.executeJavaScript(`if(!$('sound').hidden)$('sound').click()`);
+    if(action==="muteViewer") await wc.executeJavaScript(`for(const v of $('stage').querySelectorAll('video,audio'))v.muted=!v.muted`);
+    return wc.executeJavaScript("({msg:$('msg').textContent,host:peer?.id===host,sound:!$('sound').hidden,muted:peer?.id===host?!media.get('share')?.stream.getAudioTracks()[0]?.enabled:!!$('stage').querySelector('video')?.muted,active:!!peer,count:$('count').textContent})");
 }
 
 export async function preview(event: IpcMainInvokeEvent, offer: string) {
     if (!current || current.owner !== event.sender.id || !current.scope.startsWith("StreamBridge|") || typeof offer !== "string" || offer.length > 64000) throw Error("Sessão inválida");
     return current.view.webContents.executeJavaScript(`previewAnswer(${JSON.stringify(offer)})`) as Promise<string>;
+}
+
+export async function roster(event: IpcMainInvokeEvent, self: string, ids: string[]) {
+    if (!current || current.owner !== event.sender.id || !current.scope.startsWith("StreamBridge|")) return;
+    if (!Array.isArray(ids) || !ids.includes(self) || !ids.every(id => /^\d{1,22}$/.test(id))) throw Error("Entre na chamada primeiro.");
+    await current.view.webContents.executeJavaScript(`setRoster(${JSON.stringify(self)},${JSON.stringify(ids)})`);
 }

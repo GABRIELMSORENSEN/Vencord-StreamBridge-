@@ -19,6 +19,8 @@ app.whenReady().then(async()=>{
   return code=>wc.executeJavaScript(code,true);
  }
  const a=await client(),b=await client();
+ await a("setRoster('1',['1','2'])");
+ await b("setRoster('2',['1','2'])");
  await a("$('audio').checked=true;$('size').value='720'; start(true)");
  await wait(2200);
  log(await a("$('msg').textContent"));
@@ -26,8 +28,7 @@ app.whenReady().then(async()=>{
  for(let i=0;i<20&&!await b("links.size");i++)await wait(400);
  await wait(600);
  log(await a("[screens,$('msg').textContent,media.get('share')?.stream.getTracks().map(t=>t.kind)]"));
- assert.equal(await b("incoming.size"),0);
- await a("$('requests').querySelector('button').click()");
+
  await wait(500);
  for(const c of [a,b])log(await c("[links.size,$('msg').textContent]"));
  assert.equal(await b("links.size"),1);
@@ -40,7 +41,7 @@ app.whenReady().then(async()=>{
  await a("osc.stop();stop('share')");
  await wait(600);
  assert.equal(await b("incoming.size"),0);
- await a("end('done')");
+ await a("setRoster('1',['1'])");
  await wait(900);
  assert.equal(await b("links.size"),0);
  log('OK');app.exit(0);

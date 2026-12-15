@@ -1,3 +1,7 @@
+## Entrada automática e tela cheia
+
+No Discord Desktop, validei captura, disposição lateral, entrada em tela cheia, retorno com Esc e restauração da grade após encerrar. No Electron com duas instâncias locais e lista de voz simulada, o receptor entrou sem código e decodificou 113 quadros com áudio. O teste também removeu o espectador da lista e verificou a desconexão. Ainda falta validação entre contas em dois PCs. Os registros anteriores abaixo descrevem as versões antigas.
+
 ## Discord Desktop 1.0.9273
 
 Na chamada real, confirmei o monitor entre câmera e atividades. Abri o formulário, iniciei com limite de 1080p e 30 FPS sem som, vi a prévia do monitor na área de participantes e encerrei. A prévia é sobreposta à chamada. Não é um bloco nativo do Go Live. Não houve espectador externo nessa verificação.

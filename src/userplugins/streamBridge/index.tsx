@@ -1,7 +1,7 @@
 
 import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType, PluginNative } from "@utils/types";
-import { Modal, openModal, useEffect, useState, ChannelStore, Menu, SelectedChannelStore, createRoot } from "@webpack/common";
+import { Modal, openModal, useEffect, useState, ChannelStore, Menu, SelectedChannelStore, VoiceStateStore, UserStore, createRoot } from "@webpack/common";
 
 const native = VencordNative.pluginHelpers.StreamBridge as PluginNative<typeof import("./native")>;
 const settings = definePluginSettings({
@@ -48,7 +48,7 @@ function Setup({ monitors, guild, id, dismiss }: { dismiss: () => void; monitors
     const [size, setSize] = useState(1080);
     const [fps, setFps] = useState(30);
     const [audio, setAudio] = useState(false);
-    const [status, setStatus] = useState({ msg: "", count: "", request: "", active: false });
+    const [status, setStatus] = useState({ msg: "", count: "", active: false });
     const [busy, setBusy] = useState(false);
     const style = { padding: 12, borderRadius: 8, color: "white", background: "#393c45", cursor: "pointer" };
     async function run(action: string) {
@@ -56,6 +56,7 @@ function Setup({ monitors, guild, id, dismiss }: { dismiss: () => void; monitors
         setBusy(true);
         try {
             if (action === "start" || action === "watch") await native.open(settings.store.server, guild, id, true);
+            await syncRoster(id);
             if (voice() !== id) return leave();
             const result = await native.control(action, screen, size, fps, audio);
             if (result?.active && (action==="start" || action==="watch")) {
@@ -64,8 +65,8 @@ function Setup({ monitors, guild, id, dismiss }: { dismiss: () => void; monitors
                 void refreshPreview();
             }
             if(action==="stop") resetPreview();
-            setStatus(result || { msg: "Encerrado", active: false, request: "", count: "" });
-        } catch (e) { setStatus({ msg:String(e), active:false, request:"", count:"" }); }
+            setStatus(result || { msg: "Encerrado", active: false, count: "" });
+        } catch (e) { setStatus({ msg:String(e), active:false, count:"" }); }
         finally { setBusy(false); }
     }
     useEffect(() => {
@@ -85,7 +86,6 @@ function Setup({ monitors, guild, id, dismiss }: { dismiss: () => void; monitors
             <button style={style} disabled={busy} onClick={()=>run("watch")}>Assistir</button>
         </>}
         {status.active && <><strong>{status.count}</strong>
-            {status.request && <>{status.request}<button style={style} onClick={()=>run("allow")}>Permitir</button><button style={style} onClick={()=>run("deny")}>Recusar</button></>}
             <button style={{...style,background:"#b32c47"}} onClick={()=>run("stop")}>Encerrar</button></>}
         {status.msg}
     </div>;
@@ -106,6 +106,7 @@ export default definePlugin({
     enabledByDefault: true,
     start() {
         SelectedChannelStore.addChangeListener(changed);
+        VoiceStateStore.addChangeListener(rosterChanged);
         timer = setInterval(mount, 550);
         mount();
     },
@@ -113,6 +114,7 @@ export default definePlugin({
         clearInterval(timer);
         unmount();
         SelectedChannelStore.removeChangeListener(changed);
+        VoiceStateStore.removeChangeListener(rosterChanged);
         leave();
     },
     toolboxActions: { "StreamBridge • Assistir ou transmitir": open },
@@ -133,7 +135,32 @@ let live = false;
 let pending = false;
 let connection: RTCPeerConnection | undefined;
 let note = "";
-let request = "";
+let hostMode = false;
+let hasAudio = false;
+let muted = false;
+let grid: HTMLElement | undefined;
+let previousScale = "";
+let legend: HTMLDivElement | undefined;
+let previousOrigin = "";
+let previousTranslate = "";
+function restoreGrid() {
+    legend?.remove();
+    legend=undefined;
+    if (!grid) return;
+    grid.style.scale = previousScale;
+    grid.style.transformOrigin = previousOrigin;
+    grid.style.translate = previousTranslate;
+    grid = undefined;
+}
+async function syncRoster(id: string) {
+    const self = UserStore.getCurrentUser().id;
+    const ids = Object.values(VoiceStateStore.getVoiceStatesForChannel(id) ?? {}).filter(v=>v.channelId===id).map(v=>v.userId);
+    if (!ids.includes(self)) { leave(); throw Error("Entre na chamada primeiro."); }
+    await native.roster(self, ids);
+}
+function rosterChanged() {
+    if (active && live) void syncRoster(active).catch(leave);
+}
 
 function resetPreview() {
     live = false;
@@ -142,7 +169,8 @@ function resetPreview() {
     if (video) video.srcObject = null;
     tile?.remove();
     tile = video = undefined;
-    request = note = "";
+    note = "";
+    restoreGrid();
 }
 
 async function refreshPreview() {
@@ -156,7 +184,10 @@ async function refreshPreview() {
             return;
         }
         note = state.msg;
-        request = state.request;
+        hostMode=state.host;
+        hasAudio=state.sound;
+        muted=state.muted;
+        note=hostMode ? "Ao vivo · "+state.count : state.msg;
         if (!video || (connection && !["closed","failed","disconnected"].includes(connection.connectionState))) return;
         connection?.close();
         const pc = connection = new RTCPeerConnection({iceServers:[]});
@@ -183,6 +214,7 @@ async function refreshPreview() {
 }
 
 function unmount() {
+    restoreGrid();
     root?.unmount();
     root = undefined;
     holder?.remove();
@@ -227,11 +259,19 @@ function mount() {
         const strip=document.createElement("div");
         strip.style.cssText="display:flex;gap:12px;align-items:center;padding:10px;color:white;background:#202225;font:14px system-ui";
         strip.append(document.createElement("span"));
-        for(const [action,label] of [["allow","Permitir"],["deny","Recusar"],["stop","Encerrar"]]) {
+        const toggleFull = () => {
+            if (document.fullscreenElement) void document.exitFullscreen();
+            else if (tile) void tile.requestFullscreen().catch(()=>video?.requestFullscreen());
+        };
+        video.ondblclick=toggleFull;
+        tile.onfullscreenchange=()=>{
+            if(tile) (strip.children[2] as HTMLElement).textContent=document.fullscreenElement?"Sair da tela cheia":"Tela cheia";
+        };
+        for(const [action,label] of [["audio","Som"],["full","Tela cheia"],["stop","Encerrar"]]) {
             const button=document.createElement("button");
             button.textContent=label;
-            button.style.cssText="padding:8px 14px;color:white;border-radius:7px;cursor:pointer;background:"+(action==="allow"?"#5865f2":"#a52a40");
-            button.onclick=()=>{ if(action==="stop")leave();else void native.control(action,0,0,30,false); };
+            button.style.cssText="padding:8px 14px;color:white;border-radius:7px;cursor:pointer;background:"+(action==="stop"?"#a52a40":"#393c45");
+            button.onclick=()=>{ if(action==="stop")leave();else if(action==="full")toggleFull();else void native.control(hostMode?"sound":"muteViewer",0,0,30,false); };
             strip.append(button);
         }
         tile.append(video,strip);
@@ -240,11 +280,58 @@ function mount() {
     const bounds = camera.getBoundingClientRect();
     const rect = bar.getBoundingClientRect();
     const center = rect.width < innerWidth*.7 ? rect.left+rect.width/2 : bounds.left+90;
-    const width = Math.min(innerWidth*.66,(innerWidth-center)*1.89,(bounds.top-140)*1.78);
-    Object.assign(tile.style,{left:(center-width/2)+"px",width:width+"px",height:(width*9/16+54)+"px",top:Math.max(76,bounds.top-width*9/16-78)+"px"});
+    if (!document.fullscreenElement) {
+        const area = camera.closest<HTMLElement>('[class*="callContainer"],[class*="call_"],[class*="videoGrid"]')?.getBoundingClientRect();
+        const left = area && area.width>innerWidth*.45 ? area.left : Math.max(0,2*center-innerWidth);
+        const top = Math.max(80,area?.top || 0);
+        const available = Math.max(300,2*(center-left)-32);
+        const height = Math.max(180,bounds.top-top-18);
+        if(!grid?.isConnected){
+            restoreGrid();
+            const candidates=Array.from(document.querySelectorAll<HTMLElement>('[class*="videoGrid"],[class*="tileGrid"],[class*="participantsWrapper"],[class*="gridContainer"],[class*="videoLayout"],[class*="grid_"]'));
+            grid=candidates.find(el=>{
+                const r=el.getBoundingClientRect();
+                return r.width>available*.42 && r.height>height*.55 && r.left<center && r.right>center && !el.contains(camera);
+            });
+            if(grid){
+                previousScale=grid.style.scale;
+                previousOrigin=grid.style.transformOrigin;
+                previousTranslate=grid.style.translate;
+            }
+        }
+        const gap=12;
+        let width=available*.7;
+        let x=left+gap;
+        let y=top+(height-Math.min(height,width*9/16+54))/2;
+        if(grid){
+            if(!legend) {
+                legend=document.createElement("div");
+                legend.style.cssText="position:fixed;z-index:96;color:white;background:#101114e8;border-radius:6px;padding:6px 10px;font:600 14px system-ui;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+                document.body.append(legend);
+            }
+            const users=Object.values(VoiceStateStore.getVoiceStatesForChannel(id)??{});
+            const names=users.map(v=>UserStore.getUser(v.userId)).filter(Boolean).map(u=>u.globalName||u.username);
+            legend.textContent=names.join(" · ");
+            legend.title=legend.textContent;
+            Object.assign(legend.style,{left:(left+available*.73)+"px",top:(top+height*.69)+"px",maxWidth:Math.max(60,available*.26-20)+"px"});
+            grid.style.transformOrigin="center center";
+            grid.style.scale="0.28";
+            grid.style.translate="0px";
+            const g=grid.getBoundingClientRect();
+            grid.style.translate=(left+available*.865-(g.left+g.width/2))+"px "+(top+height/2-(g.top+g.height/2))+"px";
+        } else {
+            width=available*.47;
+            x=center-width/2;
+            y=top+height*.53;
+        }
+        const h=Math.min(grid?height:height*.46,width*9/16+48);
+        Object.assign(tile.style,{left:x+"px",width:width+"px",height:h+"px",top:y+"px"});
+    }
     const strip = tile.lastElementChild!;
-    (strip.firstElementChild as HTMLElement).style.flex="1";
-    strip.firstElementChild!.textContent=request || note || "Conectando…";
-    for(const button of [strip.children[1],strip.children[2]]) (button as HTMLElement).hidden=!request;
+    (strip.firstElementChild as HTMLElement).style.cssText="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0";
+    strip.firstElementChild!.textContent=note || "Conectando…";
+    const sound=strip.children[1] as HTMLElement;
+    sound.hidden=hostMode&&!hasAudio;
+    sound.textContent=muted?"Ativar som":"Silenciar";
     void refreshPreview();
 }

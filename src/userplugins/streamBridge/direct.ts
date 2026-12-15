@@ -35,7 +35,7 @@ screens.forEach((id,i)=>$('monitor').add(new Option('Monitor '+(i+1),id)));
 $('create').disabled=!screens.length;
 if(!screens.length)say('Nenhum monitor disponível. Reabra o painel.');
 $('hide').onclick=()=>{location.hash='minimize';};
-const random=()=>hex(crypto.getRandomValues(new Uint8Array(16)));
+
 const hash=async t=>hex(await crypto.subtle.digest('SHA-256',bytes(t)));
 const links=new Map(), media=new Map(), calls=new Map(), incoming=new Map();
 let peer,host,epoch=0;
@@ -116,7 +116,7 @@ function connect(ch){
  const timeout=setTimeout(()=>{if(generation===epoch)end('Sem resposta do transmissor.');},50000);
  ch.on('open',()=>{
    if(generation!==epoch)return;
-   say('Aguardando aprovação • '+peer.id.slice(0,6));
+   say('Entrando na transmissão…');
  });
  ch.on('data',data=>{
    if(generation!==epoch)return;
@@ -126,8 +126,15 @@ function connect(ch){
  ch.on('error',()=>{if(generation===epoch)end('Falha na conexão com o transmissor.');});
  ch.on('close',()=>{
    clearTimeout(timeout);
-   if(generation===epoch)end('Pedido recusado ou transmissão encerrada.');
+   if(generation===epoch)end('Participante fora da chamada ou transmissão encerrada.');
  });
+}
+let members=new Set(), viewerId='';
+async function setRoster(self,ids){
+ const identity=id=>hash('${scope}|member|'+id);
+ viewerId=await identity(self);
+ members=new Set(await Promise.all(ids.filter(id=>id!==self).map(identity)));
+ if(peer?.id===host)for(const [id,ch] of links)if(!members.has(id))ch.close();
 }
 async function start(create){
 
@@ -147,34 +154,22 @@ async function start(create){
 
  $('setup').hidden=true;$('stage').hidden=$('bar').hidden=false;
  say('Conectando…');update();
- const client=peer=new Peer(create?host:random(),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
+ const client=peer=new Peer(create?host:viewerId,{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
  client.on('call',receive);
  client.on('connection',ch=>{
    if(client!==peer||client.id!==host){ch.close();return;}
-   const row=document.createElement('div');
-   row.style.padding='12px';
-   row.textContent='Pedido para assistir • '+ch.peer.slice(0,6)+' ';
-   if(!/^[a-f0-9]{32}$/.test(ch.peer)){ch.close();return;}
-   const accept=document.createElement('button'),deny=document.createElement('button');
-   accept.textContent='Permitir';deny.textContent='Recusar';
-   row.append(accept,deny);$('requests').append(row);
-   const reject=()=>{row.remove();ch.close();};
-   const timeout=setTimeout(reject,45000);
-   ch.on('close',()=>{clearTimeout(timeout);row.remove();});
-   ch.on('error',()=>row.remove());
-   deny.onclick=reject;
-   accept.onclick=()=>{
-      clearTimeout(timeout);row.remove();
-      if(client!==peer||!ch.open)return reject();
+   const grant=()=>{
+      if(client!==peer||!ch.open||!members.has(ch.peer)||links.has(ch.peer)){ch.close();return;}
       links.set(ch.peer,ch);ch.send({accepted:true});
       ch.on('close',()=>{if(client===peer){links.delete(ch.peer);update();for(const [k,c] of calls)if(k.startsWith(ch.peer+':')){c.close();calls.delete(k);}}});
       update();
       ch.on('data',msg=>{if(msg?.ready && links.get(ch.peer)===ch)for(const kind of media.keys())if(!calls.has(ch.peer+':'+kind))send(ch.peer,kind);});
    };
+   if(ch.open)grant();else ch.once('open',grant);
  });
  client.on('open',()=>{
    update();
-   if(create)say('Transmitindo • confirme o código do espectador na call antes de permitir.');
+   if(create)say('Transmitindo');
    else if(!create) say('Buscando transmissão…');
    if(!create)connect(client.connect(host,{reliable:true}));
 
