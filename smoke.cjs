@@ -19,7 +19,7 @@ app.whenReady().then(async()=>{
     const event={sender,senderFrame:sender.mainFrame};
     await assert.rejects(bridge.open(event,'http://bad','1','2'));
     await bridge.open(event,'https://meet.jit.si','1','2');
-    const win=BrowserWindow.getAllWindows().find(w=>w!==parent);
+    const win=parent.contentView.children.at(-1);
     const wc=win.webContents;
     const run=code=>wc.executeJavaScript(code);
     const read=()=>run("({state:el('status').textContent, frames:document.querySelectorAll('iframe').length, joined:!el('mic').disabled && !el('controls').hidden})");
@@ -58,7 +58,7 @@ app.whenReady().then(async()=>{
     await run("el('end').click()");
     assert.equal((await read()).frames,0);
     bridge.close(event);
-    assert(win.isDestroyed());
+    await wait(300);assert(wc.isDestroyed());
     report('cleanup OK');
     assert.equal(result.frames,1);
     assert(frame);

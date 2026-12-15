@@ -9,7 +9,7 @@ button{cursor:pointer}button:hover{border-color:#929aff}button:disabled{opacity:
 .primary{background:#505add;color:white}#end{background:#b32c47;color:white;margin-left:auto}
 #stage{flex:1;min-height:0}iframe{border:0;display:block}p{line-height:1.55}[hidden]{display:none!important}
 </style>
-<header><strong>◩ StreamBridge</strong><small>${origin}</small><span id="count"></span></header>
+<header><strong>◩ StreamBridge</strong><small>${origin}</small><span id="count"></span><button id="hide">Minimizar</button></header>
 <main id="setup"><h2>Chamada do canal de voz</h2>
 <p>Crie um convite ou cole o código que recebeu. Compartilhe o código em particular com quem está no mesmo canal.</p>
 <label>Código do grupo<input id="invite" autocomplete="off" spellcheck="false" maxlength="32"></label>
@@ -24,6 +24,7 @@ button{cursor:pointer}button:hover{border-color:#929aff}button:disabled{opacity:
 <script nonce="${nonce}">
 const el = id => document.getElementById(id);
 const statusText = text => el('status').textContent = text;
+el('hide').onclick=()=>{location.hash='minimize';};
 const scope = ${JSON.stringify(scope)};
 let api, timer, loader;
 function generate(){

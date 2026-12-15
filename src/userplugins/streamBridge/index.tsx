@@ -5,7 +5,7 @@ import { ChannelStore, Menu, SelectedChannelStore, showToast, useStateFromStores
 
 const native = VencordNative.pluginHelpers.StreamBridge as PluginNative<typeof import("./native")>;
 const settings = definePluginSettings({
-    direct: { type: OptionType.BOOLEAN, description: "Usar WebRTC direto com convite em vez de Jitsi", default: true },
+    direct: { type: OptionType.BOOLEAN, description: "Usar WebRTC direto por canal em vez de Jitsi", default: true },
     server: {
         type: OptionType.STRING,
         description: "Origem HTTPS do Jitsi de confiança. meet.jit.si é para testes.",

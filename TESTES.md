@@ -1,10 +1,15 @@
-# Modo direto
+# Painel integrado
 
-No Windows, TypeScript e build --dev passaram. O Discord 1.0.9273 foi reiniciado com o pacote personalizado e o plugin apareceu ativo nas configurações do Vencord.
+TypeScript e build --dev passaram no Windows. Duas WebContentsView em janelas Electron locais de teste, com pais simulados e sinalização real, usaram o mesmo canal aleatório. Foi selecionado o limite de 720p a 30 FPS, monitor inteiro e loopback. O receptor não tinha trilhas antes da aprovação. Depois recebeu áudio com energia positiva e decodificou 96 quadros em uma amostra. Parada e desconexão passaram. Não foi medida a resolução no receptor. Não houve teste de dois PCs em redes distintas, câmera, microfone, 4K ou 60 FPS.
 
-Em duas sessões Electron no mesmo computador, com janelas pai simuladas e sinalização PeerJS real, direct.cjs criou a sala, conectou por convite e transmitiu uma animação e tom sintéticos. O receptor mediu 71 quadros decodificados e energia de áudio positiva na última execução. Parar e sair removeram a chamada e a conexão. Para reproduzir, use o mesmo bundle native.cjs descrito abaixo e execute electron direct.cjs no checkout com o arquivo copiado para a raiz.
+O teste direct.cjs usa tela real e áudio do sistema entre duas instâncias no computador e emite um tom. Execute somente em uma área de trabalho de teste. Após empacotar native.cjs como abaixo, copie direct.cjs para a raiz do checkout e execute no PowerShell.
 
-Em teste separado sem pares conectados, a seleção automatizada do primeiro monitor produziu imagem local em movimento a 1920 × 1200 e 30 FPS, trilha de loopback com sinal, silenciamento e encerramento das duas trilhas. Não foram gravados quadros nem áudio. Ainda faltam dois PCs em redes distintas com usuários em voz no Discord, dispositivos físicos de câmera e microfone, 4K e 60 FPS.
+```powershell
+$env:STREAMBRIDGE_LOCAL_CAPTURE='1'
+electron direct.cjs
+```
+
+Os resultados abaixo são históricos do modo Jitsi. A versão integrada usa uma vista interna no lugar da janela filha.
 
 ## Jitsi opcional
 
