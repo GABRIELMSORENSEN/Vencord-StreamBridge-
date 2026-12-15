@@ -12,8 +12,10 @@ app.whenReady().then(async()=>{
   await parent.loadURL('https://discord.com/channels/1/2');
   const sender=parent.webContents;
   delete require.cache[require.resolve('./native.cjs')];
+  const contents=require('electron').webContents;
+  const before=new Set(contents.getAllWebContents());
   await require('./native.cjs').open({sender,senderFrame:sender.mainFrame},'https://meet.jit.si','1',channel,true);
-  const wc=parent.contentView.children.at(-1).webContents;
+  const wc=contents.getAllWebContents().find(w=>!before.has(w)&&w.getURL().startsWith('http://127.0.0.1:'));
   return code=>wc.executeJavaScript(code,true);
  }
  const a=await client(),b=await client();

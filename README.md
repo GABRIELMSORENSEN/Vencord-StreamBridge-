@@ -5,10 +5,10 @@ Userplugin para Discord Desktop com WebRTC direto por padrão e Jitsi opcional. 
 ## Chamada direta
 
 1. Use a mesma versão do plugin em modo direto e entre no mesmo canal de voz de servidor. Reinicie completamente o Discord após atualizar o código nativo.
-2. Clique no monitor da barra de mensagens ou no menu de contexto do canal conectado. O painel é uma WebContentsView dentro da janela do Discord.
-3. Selecione monitor, limite de resolução e FPS, marque o áudio do computador se quiser e clique em Iniciar transmissão. O som pode incluir o áudio da chamada. Use Silenciar sistema para interrompê-lo.
-4. O espectador abre o plugin e clica em Assistir. Confira por voz os seis caracteres que aparecem nos dois painéis antes de clicar em Permitir. A tela não aparece no Go Live. Há uma transmissão por canal por vez. O anfitrião pode adicionar câmera e microfone. Os espectadores recebem a transmissão e podem falar pelo Discord.
-5. Minimizar mantém a sessão. Use o mesmo ícone para reabrir e aceitar pedidos. Parar tela ou Sair encerra a sessão. Se a rede bloquear WebRTC direto, tente outra rede. Os limites de qualidade não garantem a taxa recebida.
+2. Abra a tela da chamada. Passe o mouse sobre os controles e clique no monitor azul ao lado da câmera.
+3. Escolha monitor, limite de resolução e FPS e marque o som do computador se quiser. Clique em Iniciar transmissão. A prévia local aparece sobre a área de participantes por uma conexão WebRTC local sem áudio. Ao capturar o mesmo monitor em que a prévia aparece, é normal ver a imagem se repetir.
+4. O espectador abre o mesmo botão e clica em Assistir. Confira por voz os seis caracteres antes de clicar em Permitir. Os pedidos aparecem na faixa inferior da prévia. Há uma transmissão por canal. O áudio do computador pode incluir a própria chamada.
+5. Clique em Encerrar ou no botão vermelho de monitor. Mudar de canal de voz também encerra a sessão. Os limites de qualidade não garantem a taxa recebida. A posição usa os controles visíveis do Discord, que podem mudar em atualizações.
 
 A sinalização usa PeerJS Cloud, com STUN do Google e sem retransmissão TURN. Redes restritivas podem impedir a conexão. A mídia circula entre os participantes, que podem conhecer os endereços de rede uns dos outros. Cada espectador consome uma cópia da transmissão no upload. O canal localiza a sessão. A aprovação manual controla o envio de mídia. Não há autenticação da conta Discord, atestado de instalação do plugin ou prova de associação ao canal no servidor. Um cliente compatível pode solicitar acesso. Não aceite pedidos desconhecidos. A dependência PeerJS 1.5.5 está empacotada em peer.ts com licença em PeerJS-LICENSE.
 

@@ -86,7 +86,24 @@ function receive(c){
  c.on('close',()=>{view?.remove();if(incoming.get(k)===c)incoming.delete(k);});
  c.answer();
 }
+let previewConnection;
+async function previewAnswer(sdp){
+ const video=$('stage').querySelector('video');
+ const stream=video?.srcObject;
+ if(!stream?.getVideoTracks().length)return '';
+ previewConnection?.close();
+ const pc=previewConnection=new RTCPeerConnection({iceServers:[]});
+ await pc.setRemoteDescription({type:'offer',sdp});
+ for(const t of stream.getVideoTracks())pc.addTrack(t,stream);
+ await pc.setLocalDescription(await pc.createAnswer());
+ if(pc.iceGatheringState!=='complete')await new Promise(resolve=>{
+    pc.onicegatheringstatechange=()=>{if(pc.iceGatheringState==='complete')resolve();};
+    setTimeout(resolve,1500);
+ });
+ return pc.localDescription.sdp;
+}
 function end(reason){
+ previewConnection?.close();
  epoch++;
  const old=peer;peer=null;
  for(const kind of [...media.keys()])stop(kind);

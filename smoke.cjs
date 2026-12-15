@@ -19,7 +19,7 @@ app.whenReady().then(async()=>{
     const event={sender,senderFrame:sender.mainFrame};
     await assert.rejects(bridge.open(event,'http://bad','1','2'));
     await bridge.open(event,'https://meet.jit.si','1','2');
-    const win=parent.contentView.children.at(-1);
+    const win=parent.getBrowserViews().at(-1);
     const wc=win.webContents;
     const run=code=>wc.executeJavaScript(code);
     const read=()=>run("({state:el('status').textContent, frames:document.querySelectorAll('iframe').length, joined:!el('mic').disabled && !el('controls').hidden})");

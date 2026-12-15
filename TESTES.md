@@ -1,3 +1,7 @@
+## Discord Desktop 1.0.9273
+
+Na chamada real, confirmei o monitor entre câmera e atividades. Abri o formulário, iniciei com limite de 1080p e 30 FPS sem som, vi a prévia do monitor na área de participantes e encerrei. A prévia é sobreposta à chamada. Não é um bloco nativo do Go Live. Não houve espectador externo nessa verificação.
+
 # Painel integrado
 
 TypeScript e build --dev passaram no Windows. Duas WebContentsView em janelas Electron locais de teste, com pais simulados e sinalização real, usaram o mesmo canal aleatório. Foi selecionado o limite de 720p a 30 FPS, monitor inteiro e loopback. O receptor não tinha trilhas antes da aprovação. Depois recebeu áudio com energia positiva e decodificou 96 quadros em uma amostra. Parada e desconexão passaram. Não foi medida a resolução no receptor. Não houve teste de dois PCs em redes distintas, câmera, microfone, 4K ou 60 FPS.

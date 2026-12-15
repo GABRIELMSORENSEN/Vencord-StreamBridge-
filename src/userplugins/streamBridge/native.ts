@@ -1,11 +1,11 @@
-import { BrowserWindow, WebContentsView, desktopCapturer, dialog, IpcMainInvokeEvent, session } from "electron";
+import { BrowserWindow, BrowserView, desktopCapturer, dialog, IpcMainInvokeEvent, session } from "electron";
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 
 import { directPage } from "./direct";
 import { page } from "./panel";
 
-let current: { view: WebContentsView; owner: number; scope: string; } | undefined;
+let current: { view: BrowserView; owner: number; scope: string; } | undefined;
 
 export function close(event: IpcMainInvokeEvent) {
     if (current?.owner === event.sender.id) current.view.webContents.close();
@@ -21,14 +21,16 @@ export async function open(event: IpcMainInvokeEvent, server: string, guild: str
     const origin = direct ? "StreamBridge" : new URL(server).origin;
     const scope = [origin, guild, channel].join("|");
     if (current?.scope === scope && current.owner === owner.id) {
-        current.view.setVisible(true);
+        if (direct) return;
+        if (!parent.getBrowserViews().includes(current.view)) parent.addBrowserView(current.view);
+        parent.setTopBrowserView(current.view);
         current.view.webContents.focus();
         return;
     }
     current?.view.webContents.close();
     const key = randomBytes(24).toString("hex");
     const ses = session.fromPartition("bridge-" + key, { cache: false });
-    const view = new WebContentsView({
+    const view = new BrowserView({
         webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true, backgroundThrottling: false }
     });
     current = { owner: owner.id, view, scope };
@@ -39,12 +41,12 @@ export async function open(event: IpcMainInvokeEvent, server: string, guild: str
         const height = Math.min(h - 76, 680);
         view.setBounds({ x: Math.floor((w - width) / 2), y: 48, width: Math.max(1, width), height: Math.max(1, height) });
     };
-    parent.contentView.addChildView(view);
+    if (!direct) parent.addBrowserView(view);
     parent.on("resize", resize);
     resize();
     wc.on("did-navigate-in-page", (_, url) => {
         if (url.endsWith("#minimize")) {
-            view.setVisible(false);
+            parent.removeBrowserView(view);
             void wc.executeJavaScript("history.replaceState(null,'',location.pathname)");
         }
     });
@@ -121,7 +123,7 @@ export async function open(event: IpcMainInvokeEvent, server: string, guild: str
     owner.once("did-navigate", destroy);
     wc.once("destroyed", () => {
         parent.off("resize", resize);
-        if (!parent.isDestroyed()) parent.contentView.removeChildView(view);
+        if (!parent.isDestroyed() && !direct) parent.removeBrowserView(view);
         owner.off("destroyed", destroy);
         owner.off("did-navigate", destroy);
         http.close();
@@ -140,8 +142,36 @@ export async function open(event: IpcMainInvokeEvent, server: string, guild: str
         if (!addr || typeof addr === "string" || wc.isDestroyed()) throw Error("Painel fechado.");
         local = "http://127.0.0.1:" + addr.port;
         await wc.loadURL(local + "/" + key);
+        if (!direct) parent.setTopBrowserView(view);
+        resize();
+        if (!direct) wc.focus();
+        if (!await wc.executeJavaScript("Boolean(document.querySelector('main'))")) throw Error("Falha ao carregar painel.");
+
     } catch (error) {
         wc.close();
         throw error;
     }
+}
+
+export async function monitors(event: IpcMainInvokeEvent) {
+    if (event.senderFrame !== event.sender.mainFrame) throw Error("Janela inválida");
+    return (await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: {width: 0, height: 0} })).map(s => s.name);
+}
+
+export async function control(event: IpcMainInvokeEvent, action: string, screen: number, size: number, fps: number, audio: boolean) {
+    if (!current || current.owner !== event.sender.id || !current.scope.startsWith("StreamBridge|")) throw Error("Painel fechado");
+    const wc = current.view.webContents;
+    if (action === "stop") return wc.close();
+    if (!Number.isInteger(screen) || ![0,720,1080,1440,2160].includes(size) || ![30,60].includes(fps)) throw Error("Perfil inválido");
+    if (action === "start" || action === "watch") {
+        const options = JSON.stringify({screen,size,fps,audio:!!audio,create:action==="start"});
+        await wc.executeJavaScript(`(async()=>{const o=${options};if(peer)return; $('monitor').selectedIndex=o.screen;$('size').value=o.size;$('fps').value=o.fps;$('audio').checked=o.audio;await start(o.create);})()`,true);
+    }
+    if(action==="allow"||action==="deny") await wc.executeJavaScript(`$('requests').querySelector('button:${action==="allow"?"first":"last"}-of-type')?.click()`);
+    return wc.executeJavaScript("({msg:$('msg').textContent,request:$('requests').firstElementChild?.firstChild?.textContent,active:!!peer,count:$('count').textContent})");
+}
+
+export async function preview(event: IpcMainInvokeEvent, offer: string) {
+    if (!current || current.owner !== event.sender.id || !current.scope.startsWith("StreamBridge|") || typeof offer !== "string" || offer.length > 64000) throw Error("Sessão inválida");
+    return current.view.webContents.executeJavaScript(`previewAnswer(${JSON.stringify(offer)})`) as Promise<string>;
 }
