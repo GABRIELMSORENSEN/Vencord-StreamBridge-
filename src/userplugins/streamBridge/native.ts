@@ -2,6 +2,7 @@ import { BrowserWindow, desktopCapturer, dialog, IpcMainInvokeEvent, session } f
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 
+import { directPage } from "./direct";
 import { page } from "./panel";
 
 let current: { win: BrowserWindow; owner: number; scope: string; } | undefined;
@@ -10,14 +11,14 @@ export function close(event: IpcMainInvokeEvent) {
     if (current?.owner === event.sender.id) current.win.destroy();
 }
 
-export async function open(event: IpcMainInvokeEvent, server: string, guild: string, channel: string) {
+export async function open(event: IpcMainInvokeEvent, server: string, guild: string, channel: string, direct = false) {
     const owner = event.sender;
     const parent = BrowserWindow.fromWebContents(owner);
     if (!parent || event.senderFrame !== owner.mainFrame || !/^https:\/\/(?:(?:canary|ptb)\.)?discord\.com\//.test(owner.getURL()))
         throw Error("Abra pelo Discord Desktop.");
     if (!/^https:\/\/[a-z0-9.-]+(:[0-9]+)?\/?$/i.test(server) || ![guild, channel].every(x => /^\d{1,22}$/.test(x)))
         throw Error("Verifique o servidor HTTPS e o canal.");
-    const origin = new URL(server).origin;
+    const origin = direct ? "StreamBridge" : new URL(server).origin;
     const scope = [origin, guild, channel].join("|");
     if (current?.scope === scope && current.owner === owner.id) {
         current.win.show();
@@ -38,12 +39,13 @@ export async function open(event: IpcMainInvokeEvent, server: string, guild: str
     wc.on("will-navigate", e => e.preventDefault());
     wc.on("render-process-gone", () => win.destroy());
     ses.on("will-download", e => e.preventDefault());
-    const trusted = (url: string) => url === origin || url.startsWith(origin + "/");
+    let local = "";
+    const trusted = (url: string) => direct ? !!local && (url === local || url.startsWith(local + "/")) : url === origin || url.startsWith(origin + "/");
     ses.setPermissionCheckHandler((contents, permission, url) =>
-        contents === wc && permission === "media" && trusted(url));
+        contents === wc && (permission === "media" || (direct && permission === "clipboard-sanitized-write")) && trusted(url));
     ses.setPermissionRequestHandler(async (contents, permission, done, info) => {
         if (contents !== wc || !trusted(info.requestingUrl) || win.isDestroyed()) return done(false);
-        if (permission === "display-capture") return done(true);
+        if (permission === "display-capture" || (direct && permission === "clipboard-sanitized-write")) return done(true);
         if (permission !== "media") return done(false);
         const kinds = "mediaTypes" in info ? info.mediaTypes?.join(", ") : "";
         try {
@@ -56,7 +58,7 @@ export async function open(event: IpcMainInvokeEvent, server: string, guild: str
     });
     let picking = false;
     ses.setDisplayMediaRequestHandler(async (req, done) => {
-        if (picking || !req.videoRequested || !trusted(req.securityOrigin) || !req.frame || req.frame.parent !== wc.mainFrame)
+        if (picking || !req.videoRequested || !trusted(req.securityOrigin) || !req.frame || (direct ? req.frame !== wc.mainFrame : req.frame.parent !== wc.mainFrame))
             return done({});
         picking = true;
         try {
@@ -85,9 +87,11 @@ export async function open(event: IpcMainInvokeEvent, server: string, guild: str
         }
         response.writeHead(200, {
             "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
-            "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'; style-src 'unsafe-inline'; script-src 'nonce-" + key + "' " + origin + "; frame-src " + origin + "; connect-src " + origin
+            "Content-Security-Policy": direct
+                ? "default-src 'none'; frame-ancestors 'none'; style-src 'unsafe-inline'; script-src 'nonce-" + key + "'; media-src blob:; connect-src https://0.peerjs.com wss://0.peerjs.com"
+                : "default-src 'none'; frame-ancestors 'none'; style-src 'unsafe-inline'; script-src 'nonce-" + key + "' " + origin + "; frame-src " + origin + "; connect-src " + origin
         });
-        response.end(page(origin, createHash("sha256").update(scope).digest("hex"), key));
+        response.end((direct ? directPage : page)(origin, createHash("sha256").update(scope).digest("hex"), key));
     });
     const destroy = () => win.destroy();
     owner.once("destroyed", destroy);
@@ -109,7 +113,8 @@ export async function open(event: IpcMainInvokeEvent, server: string, guild: str
         });
         const addr = http.address();
         if (!addr || typeof addr === "string" || win.isDestroyed()) throw Error("Painel fechado.");
-        await win.loadURL("http://127.0.0.1:" + addr.port + "/" + key);
+        local = "http://127.0.0.1:" + addr.port;
+        await win.loadURL(local + "/" + key);
     } catch (error) {
         win.destroy();
         throw error;

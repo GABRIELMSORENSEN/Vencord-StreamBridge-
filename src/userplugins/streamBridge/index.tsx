@@ -5,6 +5,7 @@ import { ChannelStore, Menu, SelectedChannelStore, showToast, useStateFromStores
 
 const native = VencordNative.pluginHelpers.StreamBridge as PluginNative<typeof import("./native")>;
 const settings = definePluginSettings({
+    direct: { type: OptionType.BOOLEAN, description: "Usar WebRTC direto com convite em vez de Jitsi", default: true },
     server: {
         type: OptionType.STRING,
         description: "Origem HTTPS do Jitsi de confiança. meet.jit.si é para testes.",
@@ -29,7 +30,7 @@ async function open() {
         if (!id || !channel || !channel.guild_id) throw Error("Entre em um canal de voz de servidor.");
         if (!native) throw Error("Recompile o Vencord Desktop com o módulo nativo.");
         active = id;
-        await native.open(settings.store.server.trim(), channel.guild_id, id);
+        await native.open(settings.store.server.trim(), channel.guild_id, id, settings.store.direct);
         changed();
     } catch (error) {
         showToast({ text: String(error), variant: "critical" });
@@ -45,9 +46,10 @@ function Icon() {
 
 export default definePlugin({
     name: "StreamBridge",
-    description: "Assista ou compartilhe pelo Jitsi no canal de voz atual. Requer Discord Desktop.",
+    description: "Assista ou compartilhe por WebRTC ou Jitsi no canal de voz atual. Requer Discord Desktop.",
     authors: [{ name: "StreamBridge Contributors", id: 0n }],
     settings,
+    enabledByDefault: true,
     start() { SelectedChannelStore.addChangeListener(changed); },
     stop() {
         SelectedChannelStore.removeChangeListener(changed);

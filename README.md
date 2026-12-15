@@ -1,6 +1,16 @@
 # Vencord StreamBridge
 
-Userplugin experimental para Discord Desktop. O botão na barra de chat, o menu do canal conectado e a Toolbox abrem uma janela filha do Discord. O vídeo passa pelo Jitsi. O plugin não usa tokens da conta Discord. A entrada pública ficou pendente de anfitrião no teste. Consulte [resultados](TESTES.md).
+Userplugin para Discord Desktop com WebRTC direto por padrão e Jitsi opcional. [Resultados dos testes](TESTES.md).
+
+## Chamada direta
+
+1. Os participantes precisam da mesma versão do plugin, com modo direto ligado, e do mesmo canal de voz de servidor.
+2. Entre no canal. Clique com o botão direito nele e escolha StreamBridge. Também há um monitor na barra de chat e um atalho na Toolbox.
+3. Uma pessoa cria a sala, copia o convite e envia em particular. Os demais colam o código e clicam em Entrar com convite.
+4. Após conectar, use Compartilhar tela e confirme o monitor. Marque a opção de som do computador para habilitar o áudio do sistema. O som inclui a própria chamada e pode gerar eco. Use Silenciar sistema se necessário. A câmera e o microfone têm botões próprios.
+5. Para mudar limites de captura, pare a tela, escolha os novos valores e compartilhe de novo. Os limites de altura e FPS não garantem resolução ou taxa no receptor. Sair encerra os dispositivos. Se o anfitrião sair, a sala é encerrada.
+
+A sinalização usa PeerJS Cloud, com STUN do Google e sem retransmissão TURN. Redes restritivas podem impedir a conexão. A mídia circula entre os participantes, que podem conhecer os endereços de rede uns dos outros. Cada transmissor envia uma cópia para cada receptor. O convite aleatório de 128 bits é combinado com servidor e canal para derivar a sala e validar desafios entre pares. Quem obtiver o convite e os IDs pode entrar. Não existe verificação independente da associação pelo Discord. A dependência PeerJS 1.5.5 está empacotada em peer.ts com licença em PeerJS-LICENSE.
 
 ## Instalação no Windows
 
@@ -16,7 +26,9 @@ pnpm inject
 
 O script copia a pasta inteira e salva uma cópia de uma versão anterior na raiz do checkout. Execute a instalação com o Discord fechado. Se já usa Vencord, guarde suas configurações e use o instalador oficial para desligar a instalação anterior antes de ativar a personalizada. Reabra o Discord, ative StreamBridge em Plugins e reinicie se solicitado. Mantenha o checkout nesse local. Para voltar, feche o Discord, rode `pnpm uninject` no checkout e reinstale a distribuição anterior.
 
-## Uso
+## Jitsi opcional
+
+Desative o modo direto nas configurações do StreamBridge e feche o painel anterior. As seções seguintes tratam do Jitsi.
 
 1. Entre em um canal de voz de servidor. Abra StreamBridge pelo menu de contexto desse canal ou pelo ícone de monitor na barra de chat.
 2. Use o mesmo servidor HTTPS nas configurações de cada participante. O padrão meet.jit.si serve para testes. O servidor fornece o código da External API executado no painel. Use apenas um operador de confiança.
